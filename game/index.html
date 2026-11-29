@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CHAINWORKS — Rube Goldberg Physics Sandbox</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: #2b1d12; }
+  body {
+    font-family: "Trebuchet MS", Verdana, Geneva, sans-serif;
+    color: #f3e6c8; display: flex; justify-content: center;
+  }
+  #wrap { width: 1280px; background: #3a2a18; }
+  /* ---- toolbar ---- */
+  #toolbar {
+    height: 56px; display: flex; align-items: center; gap: 6px;
+    padding: 0 10px; background: linear-gradient(#6b4a26, #54371c);
+    border-bottom: 3px solid #2b1d12; overflow: hidden;
+  }
+  #logo { font-size: 20px; font-weight: 900; letter-spacing: 1px; color: #ffd76a;
+    text-shadow: 0 2px 0 #2b1d12; margin-right: 4px; white-space: nowrap; }
+  #logo small { display: block; font-size: 9px; letter-spacing: 3px; color: #e8b96f; }
+  #tools { display: flex; gap: 4px; flex-shrink: 0; }
+  .tool {
+    width: 48px; height: 44px; border: 2px solid #2b1d12; border-radius: 8px;
+    background: linear-gradient(#ffe9b0, #f2c96b); color: #3a2a18; cursor: pointer;
+    font-family: inherit; font-weight: 700; font-size: 10px; line-height: 1.05; padding: 1px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+  }
+  .tool .ic { font-size: 17px; line-height: 1; }
+  .tool:hover { filter: brightness(1.08); }
+  .tool.sel { outline: 3px solid #ffd76a; background: linear-gradient(#fff3cf, #ffd76a); }
+  .tool:disabled { opacity: .45; cursor: default; }
+  .spacer { flex: 1; }
+  .btn {
+    height: 40px; padding: 0 10px; border: 2px solid #2b1d12; border-radius: 8px;
+    font-family: inherit; font-weight: 800; font-size: 12px; cursor: pointer; color: #fff; white-space: nowrap;
+  }
+  #runBtn { background: linear-gradient(#5da24a, #3e7a2e); }
+  #runBtn.running { background: linear-gradient(#c96a2e, #a34d16); }
+  #resetBtn { background: linear-gradient(#7a6a55, #5d4f3d); }
+  #modeBtn { background: linear-gradient(#4a7ba2, #2e5a7a); }
+  #helpBtn, #muteBtn { background: linear-gradient(#8a7a5a, #6b5d42); width: 40px; padding: 0; }
+  #levelSel {
+    height: 40px; border: 2px solid #2b1d12; border-radius: 8px; font-family: inherit;
+    font-weight: 700; font-size: 12px; background: #ffe9b0; color: #3a2a18; padding: 0 4px; max-width: 175px;
+  }
+  /* ---- canvas ---- */
+  #stage { position: relative; width: 1280px; height: 720px; }
+  #game { display: block; width: 1280px; height: 720px; background: #d9b380; cursor: crosshair; }
+  #helpOverlay {
+    position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
+    background: rgba(43, 29, 18, .82); z-index: 5;
+  }
+  #helpOverlay.open { display: flex; }
+  #helpCard {
+    width: 640px; background: #fff3cf; color: #3a2a18; border: 4px solid #6b4a26;
+    border-radius: 14px; padding: 22px 26px; font-size: 15px; line-height: 1.55;
+  }
+  #helpCard h2 { color: #a34d16; margin-bottom: 8px; font-size: 24px; }
+  #helpCard b { color: #a34d16; }
+  #helpCard .keys { margin-top: 10px; font-size: 13px; background: #f2c96b33;
+    border-radius: 8px; padding: 8px 12px; }
+  #helpClose { margin-top: 14px; }
+  #scorePop {
+    position: absolute; left: 50%; top: 34%; transform: translate(-50%, -50%) scale(.8);
+    background: #fff3cf; color: #a34d16; border: 4px solid #ffd76a; border-radius: 16px;
+    padding: 18px 34px; text-align: center; font-weight: 900; font-size: 30px;
+    opacity: 0; pointer-events: none; transition: opacity .25s, transform .25s; z-index: 6;
+    box-shadow: 0 10px 30px rgba(0,0,0,.45);
+  }
+  #scorePop.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  #scorePop small { display: block; font-size: 15px; color: #3a2a18; margin-top: 4px; }
+  /* ---- status bar ---- */
+  #hud {
+    height: 24px; display: flex; align-items: center; gap: 18px; padding: 0 12px;
+    background: #2b1d12; font-size: 13px; font-weight: 700; color: #f3e6c8;
+  }
+  #hud .stars { color: #ffd76a; letter-spacing: 2px; }
+  #hud .right { margin-left: auto; color: #c9a86a; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="toolbar">
+    <div id="logo">CHAINWORKS<small>RUBEGOLDBERG SANDBOX</small></div>
+    <div id="tools"></div>
+    <div class="spacer"></div>
+    <select id="levelSel" title="Choose level"></select>
+    <button class="btn" id="modeBtn" title="Switch between levels and free sandbox">Sandbox</button>
+    <button class="btn" id="resetBtn" title="Reset the level">Reset</button>
+    <button class="btn" id="runBtn" title="Release the ball and run the chain reaction">▶ RUN</button>
+    <button class="btn" id="muteBtn" title="Mute sounds">♪</button>
+    <button class="btn" id="helpBtn" title="How to play">?</button>
+  </div>
+  <div id="stage">
+    <canvas id="game" width="1280" height="720"></canvas>
+    <div id="helpOverlay">
+      <div id="helpCard">
+        <h2>How to play CHAINWORKS</h2>
+        <p><b>BUILD</b> a chain reaction on the workbench: pick a part from the toolbar,
+        click the bench to place it, drag parts to move them, <b>R</b> rotates the selected part.</p>
+        <p>Then press <b>RUN</b> — the starter ball drops and your machine comes alive.
+        Topple the dominoes, bounce the spring, spin the fan, swing the hammer…
+        ring every <b>target bell</b> to clear the level!</p>
+        <p>Fewer parts and faster rings earn more stars. In <b>Sandbox</b> mode there is no
+        goal and no limit — just build the wildest contraption you can.</p>
+        <div class="keys">Click place · Drag move · R rotate · Right-click / Del delete ·
+        Space run / stop · 1–9 pick part · H help</div>
+        <button class="btn" id="helpClose" style="background:#a34d16">Got it — build!</button>
+      </div>
+    </div>
+    <div id="scorePop"></div>
+  </div>
+  <div id="hud">
+    <span id="hudLevel">Level 1</span>
+    <span id="hudParts">Parts: 0</span>
+    <span id="hudBells">Bells: 0 / 1</span>
+    <span id="hudScore">Score: 0</span>
+    <span class="stars" id="hudStars">☆☆☆</span>
+    <span class="right" id="hudHint">Pick a part, then click the bench to place it.</span>
+  </div>
+</div>
+<script src="src/physics.js"></script>
+<script src="src/parts.js"></script>
+<script src="src/levels.js"></script>
+<script src="src/render.js"></script>
+<script src="src/input.js"></script>
+<script src="src/audio.js"></script>
+<script src="src/ui.js"></script>
+<script src="src/main.js"></script>
+</body>
+</html>
